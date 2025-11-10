@@ -1,0 +1,68 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum Channel {
+  VietQR
+  Other
+}
+
+enum Provider {
+  CASSO
+  BANK
+  OTHER
+}
+
+model Order {
+  id           String        @id @default(cuid())
+  orderCode    String        @unique
+  amount       Decimal       
+  description  String?
+  status       OrderStatus   @default(PENDING)
+  channel      Channel?
+  paidAt       DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  transactions Transaction[]
+
+  @@index([status, createdAt])
+  @@index([orderCode])
+}
+
+model Transaction {
+  id                     String      @id @default(cuid())
+  orderId                String?
+  order                  Order?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  provider               Provider
+  amount                 Decimal     
+  currency               String       @default("VND")
+  status                 String       // "SUCCESS" | "PENDING" | "FAILED"
+  bankRefCode            String?
+  content                String?
+  counterAccountName     String?
+  counterAccountNumber   String?
+  counterBankName        String?
+  occurredAt             DateTime?
+  raw                    Json?
+  createdAt              DateTime     @default(now())
+
+  orderCodeSnapshot      String?
+
+  @@index([orderId, createdAt])
+  @@index([orderCodeSnapshot])
+  @@unique([provider, bankRefCode])
+}
